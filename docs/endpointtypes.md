@@ -10,7 +10,13 @@ public class SystemStatusEndpoint : WsEndpoint
 {
     public override async Task HandleAsync(IEndpointContext context)
     {
-        var buffer = context.Payload.Span;
+        var message = context.Message;
+        var request = context.Connection.Serializer.Deserialize<Message>(message);
+
+        var service = context.Services.GetRequiredService<ISystemService>();
+        var result = service.GetSystemStatus(request);
+        
+        await context.Send.SendAsync("system/status/receive", result, context.Token); 
     }
 }
 ```
@@ -23,12 +29,9 @@ public class SubscribeEndpoint : WsEndpoint<SubscribeRequest>
 {
     public override async Task HandleAsync(SubscribeRequest request, IEndpointContext context)
     {
-        await context.Groups.AddAsync("notifications", context.ConnectionId);
+        await context.Groups.AddAsync(request.NotificationId, context.Connection.Id);
         await context.Send
-            .SendAsync(new
-            {
-                Data = "notification"
-            }, default);
+            .SendAsync("notifications/subscribe/receive", new Response("Success"), context.Token);
     }
 }
 ```
@@ -41,31 +44,6 @@ public class AddEndpoint : WsEndpoint<AddRequest, AddResponse>
 {
     public override async Task<AddResponse> HandleAsync(AddRequest request, IEndpointContext context)
     {
-        return new AddResponse
-        {
-            Result = request.A + request.B,
-            Operation = "addition"
-        };
-    }
-}
-```
-
-## Request/Result Response Endpoint
-
-```cs
-[WsEndpoint("calculator/add")]
-public class AddEndpoint : WsEndpoint<AddRequest, Result<AddResponse, AddError>>
-{
-    public override async Task<Result<AddResponse, AddError>> HandleAsync(AddRequest request, IEndpointContext context)
-    {
-        if(request.A < 0) 
-        {
-            return new AddError 
-            {
-                Message = "Below zero parameter"
-            };
-        }
-
         return new AddResponse
         {
             Result = request.A + request.B,
