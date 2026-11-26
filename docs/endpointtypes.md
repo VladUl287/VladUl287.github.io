@@ -13,7 +13,7 @@ public class SystemStatusEndpoint : WsEndpoint
     public override async Task HandleAsync(IEndpointContext context)
     {
         var message = context.Message;
-        var request = context.Connection.Serializer.Deserialize<Message>(message);
+        var request = context.Connection.Serializer.Deserialize<Message>(message); //or use custom deserializer with custom options
 
         var service = context.Services.GetRequiredService<ISystemService>();
         var result = service.GetSystemStatus(request);
