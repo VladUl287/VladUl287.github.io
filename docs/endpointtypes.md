@@ -29,9 +29,7 @@ public class SubscribeEndpoint : WsEndpoint<SubscribeRequest>
 {
     public override async Task HandleAsync(SubscribeRequest request, IEndpointContext context)
     {
-        await context.Groups.AddAsync(request.NotificationId, context.Connection.Id);
-        await context.Send
-            .SendAsync("notifications/subscribe/receive", new Response("Success"), context.Token);
+        await context.Group.AddAsync(request.NotificationsRoom, context.Connection.Id);
     }
 }
 ```
