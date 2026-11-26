@@ -28,10 +28,10 @@ export default defineConfig({
           text: 'API',
           items: [
             { text: 'Endpoint Types', link: '/docs/endpointtypes' },
+            { text: 'Connection Manager', link: '/docs/connectionmanager' },
             { text: 'Authorization', link: '/docs/authorization' },
             { text: 'Dependency Injection', link: '/docs/dependencyinjection' },
             { text: 'Serialization', link: '/docs/serialization' },
-            { text: 'Connection Manager', link: '/docs/connectionmanager' },
             { text: 'Distributed Connections', link: '/docs/distributedconnection' },
             { text: 'JavaScript Client', link: '/docs/client' }
           ],
