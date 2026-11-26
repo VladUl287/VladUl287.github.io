@@ -2,7 +2,9 @@
 
 The library supports three endpoint patterns:
 
-## Simple Endpoint (No request/response)
+## Simple Endpoint
+
+Does not provide typed requests or responses. Users must deserialize the raw bytes themselves if needed.
 
 ```cs
 [WsEndpoint("system/status")]
