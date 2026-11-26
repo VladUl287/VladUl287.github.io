@@ -27,13 +27,15 @@ export default defineConfig({
         {
           text: 'API',
           items: [
-            { text: 'Endpoint Types', link: '/docs/endpointtypes' },
+            { text: 'Configuration', link: '/docs/configuration' },
+            { text: 'Endpoints', link: '/docs/endpoints' },
             { text: 'Connection Manager', link: '/docs/connectionmanager' },
             { text: 'Authorization', link: '/docs/authorization' },
             { text: 'Dependency Injection', link: '/docs/dependencyinjection' },
             { text: 'Serialization', link: '/docs/serialization' },
             { text: 'Distributed Connections', link: '/docs/distributedconnection' },
-            { text: 'JavaScript Client', link: '/docs/client' }
+            { text: 'JavaScript Client', link: '/docs/client' },
+            { text: 'Responses & Sending Events', link: '/docs/specialrouting' },
           ],
         },
       ]
