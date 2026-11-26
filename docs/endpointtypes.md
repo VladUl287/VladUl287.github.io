@@ -53,4 +53,6 @@ public class AddEndpoint : WsEndpoint<AddRequest, AddResponse>
 }
 ```
 
-Client calls are not strictly tied to specific endpoint types. For example, a client can call a "Simple Endpoint" as a "Request/Response Endpoint." In this case, the framework will not parse the request message, leaving it to the user, and the client will still expect a response which can be sent manually via ```SendManager``` or ```IWsConnectionManager```.
+## Additional 
+
+Client calls are not strictly tied to specific endpoint types. For example, a client can call a "Simple Endpoint" as a "Request/Response Endpoint." In this case, the framework will not parse the request message, leaving it to the user, and the client will still expect a response which can be sent manually via ```SendManager``` or ```IWsConnectionManager``` (see the [ConnectionManager](./connectionmanager.md) page for more details).
