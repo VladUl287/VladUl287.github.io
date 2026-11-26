@@ -1,6 +1,8 @@
 # Connection Manager
 
-```IWsConnectionManager``` is the central registry for active connections and group memberships, and the entry point for sending messages out-of-band. It is registered in the DI container, so it can be injected into any endpoint or service.
+```IWsConnectionManager``` is the central registry for active connections and group memberships, and the entry point for sending messages. It is registered in the DI container as **singleton**, so it can be injected into any endpoint or service.
+
+### Interface
 
 ```cs
 public interface IWsConnectionManager
@@ -31,11 +33,11 @@ ValueTask<bool> TryAdd(IWsConnection connection, CancellationToken token);
 ValueTask<bool> TryRemove(string connectionId, CancellationToken token);
 ```
 
-In most cases connection registration is handled automatically by the host. Call these directly only when you manage connection lifecycles yourself.
+Connection registration is handled automatically by the host. Call these directly only when you manage connection lifecycles yourself.
 
 ## Groups
 
-Groups let you address a set of connections by name without tracking individual connection IDs.
+Groups let you address a set of connections by name without tracking individual connections.
 
 ```AddToGroup / RemoveFromGroup```
 
@@ -44,17 +46,31 @@ ValueTask<bool> AddToGroup(string group, string connectionId, CancellationToken 
 ValueTask<bool> RemoveFromGroup(string group, string connectionId, CancellationToken token);
 ```
 
-Add or remove a connection from a named group. Both return true on success and false if the connection or group could not be found.
+Add or remove a connection from a named group. Both return true on success and false if the connection or group could not be performed.
 
 ```cs
-// Add a connection to a room group
-await _connectionManager.AddToGroup("room:42", context.ConnectionId, token);
-
-// Remove it when the user leaves
-await _connectionManager.RemoveFromGroup("room:42", context.ConnectionId, token);
+app.MapEndpoints(
+    "/ws",
+    (opt) =>
+    {
+        opt.OnConnected = async (context) =>
+        {
+            var userId = context.Context.User
+                .GetUserId<int>()
+                .ToString();
+            await context.Manager.AddToGroup(userId, context.Connection.Id, default);
+        };
+        opt.OnDisconnected = async (context) =>
+        {
+            var userId = context.Context.User
+                .GetUserId<int>()
+                .ToString();
+            await context.Manager.RemoveFromGroup(userId, context.Connection.Id, default);
+        };
+    })
 ```
 
-## Sending messages
+## Send messages
 
 All ```Send``` overloads take a ```WsMessage``` envelope and a ```CancellationToken```. They differ only in their target.
 
@@ -65,23 +81,6 @@ All ```Send``` overloads take a ```WsMessage``` envelope and a ```CancellationTo
 | ```Send(connections, envelope, token)``` | A set of connections |
 | ```SendToGroup(group, envelope, token)``` | All connections in one group |
 | ```SendToGroup(groups, envelope, token)``` | All connections in all of the given groups |
-
-```cs
-// Broadcast to everyone
-await _connectionManager.Send(new WsMessage {}, token);
-
-// To a single connection
-await _connectionManager.Send(connectionId, envelope, token);
-
-// To a set of connections
-await _connectionManager.Send(connectionIds, envelope, token);
-
-// To a single group
-await _connectionManager.SendToGroup("room:42", envelope, token);
-
-// To multiple groups
-await _connectionManager.SendToGroup(["room:42", "room:43"], envelope, token);
-```
 
 ## Wire Messages
 
@@ -100,12 +99,12 @@ public abstract record WsMessage
     public abstract MessageType Type { get; }
 }
 
-public sealed record ResponseMessage(uint Id, object Value) : WsMessage
+public sealed record ResponseMessage(uint CorrelationId, object Value) : WsMessage
 {
     public override MessageType Type => MessageType.Response;
 }
 
-public sealed record ErrorMessage(uint Id, string Error) : WsMessage
+public sealed record ErrorMessage(uint CorrelationId, WsErrorCode Code, string Message) : WsMessage
 {
     public override MessageType Type => MessageType.Error;
 }
@@ -118,6 +117,109 @@ public sealed record EventMessage(string Key, object Value) : WsMessage
 
 ## Usage example
 
+1. **Untiedness of client and endpoints**
+
+Client calls are not strictly tied to specific endpoint types. For example, a client can call a "Simple Endpoint" as a "Request/Response Endpoint." In this case, the framework will not parse the request message, leaving it to the user, and the client will still expect a response which can be sent manually.
+
+```ts
+type CreateItem = { name: string }
+type CreateItemResponse = { id: string }
+
+const result = await client.send<CreateItem, CreateItemResponse>("api/item/create", { name: "first item" })
+console.log(`Item created successfully with id: '${result.id}'`)
+```
+
+on server we can use three enpdoint patterns to handle that
+
+**Simple enpdoint**
+
+```cs
+public record CreateItem(string Name);
+public record CreateItemResponse(Guid Id);
+
+[WsEndpoint("api/item/create")]
+public class SystemStatusEndpoint : WsEndpoint
+{
+    public override async Task HandleAsync(IEndpointContext context)
+    {
+        try {
+            var message = context.Message;
+            var request = context.Connection.Serializer.Deserialize<CreateItem>(message);
+
+            var item = new Item 
+            {
+                Name = request.Name
+            };
+            await dbContext.Items.AddAsync(item);
+            await dbContext.SaveChangesAsync(context.Token);
+
+            var correlationId = context.MessageHeaders.CorrelationId;
+            var result = new CreateItemResponse(item.Id);
+            var envelope = new ResponseMessage(correlationId, result);
+
+            await context.Send.SendAsync(envelope, context.Token); 
+        } catch(Exception ex) {
+            var correlationId = context.MessageHeaders.CorrelationId;
+            var envelope = new ErrorMessage(correlationId, WsErrorCode.HandlerFailed, "Fail to create item");
+            await context.Send.SendAsync(envelope, context.Token); 
+        }
+    }
+}
+```
+
+**Request only enpdpoint**
+
+```cs
+[WsEndpoint("api/item/create")]
+public class SystemStatusEndpoint : WsEndpoint<CreateItem>
+{
+    public override async Task HandleAsync(CreateItem request, IEndpointContext context)
+    {
+        try {
+            var item = new Item 
+            {
+                Name = request.Name
+            };
+            await dbContext.Items.AddAsync(item);
+            await dbContext.SaveChangesAsync(context.Token);
+
+            var correlationId = context.MessageHeaders.CorrelationId;
+            var result = new CreateItemResponse(item.Id);
+            var envelope = new ResponseMessage(correlationId, result);
+
+            await context.Send.SendAsync(envelope, context.Token); 
+        } catch(Exception ex) {
+            var correlationId = context.MessageHeaders.CorrelationId;
+            var envelope = new ErrorMessage(correlationId, WsErrorCode.HandlerFailed, "Fail to create item");
+            await context.Send.SendAsync(envelope, context.Token); 
+        }
+    }
+}
+```
+
+**Request/Response enpdpoint**
+
+```cs
+[WsEndpoint("api/item/create")]
+public class SystemStatusEndpoint : WsEndpoint<CreateItem, CreateItemResponse>
+{
+    public override async Task HandleAsync(CreateItem request, IEndpointContext context)
+    {
+        var item = new Item 
+        {
+            Name = request.Name
+        };
+        await dbContext.Items.AddAsync(item);
+        await dbContext.SaveChangesAsync(context.Token);
+
+        var correlationId = context.MessageHeaders.CorrelationId;
+        var result = new CreateItemResponse(item.Id);
+        return result;
+    }
+}
+```
+
+<!-- 
 Inject the manager into a service to push messages to connections outside of an active ```HandleAsync``` call:
 
 ```cs
@@ -137,4 +239,4 @@ public class NotificationService
         await _connectionManager.SendToGroup($"room:{roomId}", envelope, token);
     }
 }
-```
+``` -->
