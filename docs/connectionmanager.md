@@ -2,8 +2,6 @@
 
 ```IWsConnectionManager``` is the central registry for active connections and group memberships, and the entry point for sending messages. It is registered in the DI container as **singleton**, so it can be injected into any endpoint or service.
 
-### Interface
-
 ```cs
 public interface IWsConnectionManager
 {
@@ -19,6 +17,39 @@ public interface IWsConnectionManager
 
     ValueTask SendToGroup(string group, WsMessage envelope, CancellationToken token);
     ValueTask SendToGroup(IEnumerable<string> groups, WsMessage envelope, CancellationToken token);
+}
+```
+
+## Wire Messages
+
+Every frame exchanged over the socket is a ```WsMessage```. The base type is abstract and discriminates between three concrete kinds via a ```MessageType``` tag.
+
+```cs
+public readonly record struct MessageType(byte Value)
+{
+    public static readonly MessageType Response = new(1);
+    public static readonly MessageType Error = new(2);
+    public static readonly MessageType Event = new(3);
+}
+
+public abstract record WsMessage
+{
+    public abstract MessageType Type { get; }
+}
+
+public sealed record ResponseMessage(uint CorrelationId, object Value) : WsMessage
+{
+    public override MessageType Type => MessageType.Response;
+}
+
+public sealed record ErrorMessage(uint CorrelationId, WsErrorCode Code, string Message) : WsMessage
+{
+    public override MessageType Type => MessageType.Error;
+}
+
+public sealed record EventMessage(string Key, object Value) : WsMessage
+{
+    public override MessageType Type => MessageType.Event;
 }
 ```
 
@@ -82,38 +113,45 @@ All ```Send``` overloads take a ```WsMessage``` envelope and a ```CancellationTo
 | ```SendToGroup(group, envelope, token)``` | All connections in one group |
 | ```SendToGroup(groups, envelope, token)``` | All connections in all of the given groups |
 
-## Wire Messages
+## SendManager
 
-Every frame exchanged over the socket is a ```WsMessage```. The base type is abstract and discriminates between three concrete kinds via a ```MessageType``` tag.
+Helper for fluent building send destination. Can send `WsMessage` itself or just accept data which will be treaded as `EventMessage`
 
 ```cs
-public readonly record struct MessageType(byte Value)
+public sealed class SendManager
 {
-    public static readonly MessageType Response = new(1);
-    public static readonly MessageType Error = new(2);
-    public static readonly MessageType Event = new(3);
-}
+    public SendManager Client(string connectionId);
+    public SendManager Group(string groupName);
+    public SendManager All();
 
-public abstract record WsMessage
-{
-    public abstract MessageType Type { get; }
-}
-
-public sealed record ResponseMessage(uint CorrelationId, object Value) : WsMessage
-{
-    public override MessageType Type => MessageType.Response;
-}
-
-public sealed record ErrorMessage(uint CorrelationId, WsErrorCode Code, string Message) : WsMessage
-{
-    public override MessageType Type => MessageType.Error;
-}
-
-public sealed record EventMessage(string Key, object Value) : WsMessage
-{
-    public override MessageType Type => MessageType.Event;
+    public ValueTask SendAsync(WsMessage envelope, CancellationToken token = default);
+    public ValueTask SendAsync<TData>(string key, TData data, CancellationToken token = default)
+        where TData : notnull;
 }
 ```
+
+| Property | Description |
+| ----------- | ----------- |
+| `Client(connectionId)` | Add connection to destination |
+| `Group(groupName)` | Add group to destination |
+| `All()` | Add all connections to destination |
+| `SendAsync(envelope, token)` | Send envelope to selected connections and groups |
+| `SendAsync(key, data, token)` | Send data to specific client key using `EventMessage` |
+
+## GroupManager
+
+```cs
+public readonly struct GroupManager(IWsConnectionManager manager)
+{
+    public readonly ValueTask<bool> AddAsync(string group, string connectionId, CancellationToken token = default);
+    public readonly ValueTask<bool> RemoveAsync(string group, string connectionId, CancellationToken token = default);
+}
+```
+
+| Property | Description |
+| ----------- | ----------- |
+| `AddAsync(group, connectionId, token)` | Add connection to group |
+| `RemoveAsync(group, connectionId, token)` | Remove connection from group |
 
 ## Usage example
 
