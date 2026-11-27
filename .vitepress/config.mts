@@ -29,13 +29,12 @@ export default defineConfig({
           items: [
             { text: 'Configuration', link: '/docs/configuration' },
             { text: 'Endpoints', link: '/docs/endpoints' },
+            { text: 'Responses & Sending Events', link: '/docs/specialrouting' },
             { text: 'Connection Manager', link: '/docs/connectionmanager' },
             { text: 'Authorization', link: '/docs/authorization' },
-            { text: 'Dependency Injection', link: '/docs/dependencyinjection' },
             { text: 'Serialization', link: '/docs/serialization' },
+            { text: 'JS Client', link: '/docs/client' },
             { text: 'Distributed Connections', link: '/docs/distributedconnection' },
-            { text: 'JavaScript Client', link: '/docs/client' },
-            { text: 'Responses & Sending Events', link: '/docs/specialrouting' },
           ],
         },
       ]
