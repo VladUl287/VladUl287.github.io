@@ -117,109 +117,6 @@ public sealed record EventMessage(string Key, object Value) : WsMessage
 
 ## Usage example
 
-1. **Untiedness of client and endpoints**
-
-Client calls are not strictly tied to specific endpoint types. For example, a client can call a "Simple Endpoint" as a "Request/Response Endpoint." In this case, the framework will not parse the request message, leaving it to the user, and the client will still expect a response which can be sent manually.
-
-```ts
-type CreateItem = { name: string }
-type CreateItemResponse = { id: string }
-
-const result = await client.send<CreateItem, CreateItemResponse>("api/item/create", { name: "first item" })
-console.log(`Item created successfully with id: '${result.id}'`)
-```
-
-on server we can use three enpdoint patterns to handle that
-
-**Simple enpdoint**
-
-```cs
-public record CreateItem(string Name);
-public record CreateItemResponse(Guid Id);
-
-[WsEndpoint("api/item/create")]
-public class SystemStatusEndpoint : WsEndpoint
-{
-    public override async Task HandleAsync(IEndpointContext context)
-    {
-        try {
-            var message = context.Message;
-            var request = context.Connection.Serializer.Deserialize<CreateItem>(message);
-
-            var item = new Item 
-            {
-                Name = request.Name
-            };
-            await dbContext.Items.AddAsync(item);
-            await dbContext.SaveChangesAsync(context.Token);
-
-            var correlationId = context.MessageHeaders.CorrelationId;
-            var result = new CreateItemResponse(item.Id);
-            var envelope = new ResponseMessage(correlationId, result);
-
-            await context.Send.SendAsync(envelope, context.Token); 
-        } catch(Exception ex) {
-            var correlationId = context.MessageHeaders.CorrelationId;
-            var envelope = new ErrorMessage(correlationId, WsErrorCode.HandlerFailed, "Fail to create item");
-            await context.Send.SendAsync(envelope, context.Token); 
-        }
-    }
-}
-```
-
-**Request only enpdpoint**
-
-```cs
-[WsEndpoint("api/item/create")]
-public class SystemStatusEndpoint : WsEndpoint<CreateItem>
-{
-    public override async Task HandleAsync(CreateItem request, IEndpointContext context)
-    {
-        try {
-            var item = new Item 
-            {
-                Name = request.Name
-            };
-            await dbContext.Items.AddAsync(item);
-            await dbContext.SaveChangesAsync(context.Token);
-
-            var correlationId = context.MessageHeaders.CorrelationId;
-            var result = new CreateItemResponse(item.Id);
-            var envelope = new ResponseMessage(correlationId, result);
-
-            await context.Send.SendAsync(envelope, context.Token); 
-        } catch(Exception ex) {
-            var correlationId = context.MessageHeaders.CorrelationId;
-            var envelope = new ErrorMessage(correlationId, WsErrorCode.HandlerFailed, "Fail to create item");
-            await context.Send.SendAsync(envelope, context.Token); 
-        }
-    }
-}
-```
-
-**Request/Response enpdpoint**
-
-```cs
-[WsEndpoint("api/item/create")]
-public class SystemStatusEndpoint : WsEndpoint<CreateItem, CreateItemResponse>
-{
-    public override async Task HandleAsync(CreateItem request, IEndpointContext context)
-    {
-        var item = new Item 
-        {
-            Name = request.Name
-        };
-        await dbContext.Items.AddAsync(item);
-        await dbContext.SaveChangesAsync(context.Token);
-
-        var correlationId = context.MessageHeaders.CorrelationId;
-        var result = new CreateItemResponse(item.Id);
-        return result;
-    }
-}
-```
-
-<!-- 
 Inject the manager into a service to push messages to connections outside of an active ```HandleAsync``` call:
 
 ```cs
@@ -235,8 +132,7 @@ public class NotificationService
     public async Task NotifyRoomAsync(int roomId, string message, CancellationToken token)
     {
         var envelope = new EventMessage("user/notify", message);
-        
         await _connectionManager.SendToGroup($"room:{roomId}", envelope, token);
     }
 }
-``` -->
+```
