@@ -10,22 +10,20 @@ dotnet add package WebSockets.Otp.Core
 
 ```cs
 var builder = WebApplication.CreateBuilder(args);
-builder.Services.AddWsEndpoints();
+builder.Services.AddWsEndpoints((opt) =>
+{
+    opt.OnConnected = async (context) =>
+    {
+        await context.Manager.AddToGroup("general-chat", context.Connection.Id, default);
+    };
+    opt.OnDisconnected = async (context) =>
+    {
+        await context.Manager.RemoveFromGroup("general-chat", context.Connection.Id, default);
+    };
+});
 
 var app = builder.Build();
-app.MapEndpoints(
-    "/ws",
-    (opt) =>
-    {
-        opt.OnConnected = async (context) =>
-        {
-            await context.Manager.AddToGroup("general-chat", context.Connection.Id, default);
-        };
-        opt.OnDisconnected = async (context) =>
-        {
-            await context.Manager.RemoveFromGroup("general-chat", context.Connection.Id, default);
-        };
-    });
+app.MapEndpoints("/ws");
 ```
 
 ## Add Request DTO
