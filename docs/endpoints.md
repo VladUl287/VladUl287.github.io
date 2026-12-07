@@ -96,19 +96,95 @@ public class SendMessageEndpoint(DatabaseContext dbContext) : WsEndpoint<SendMes
 | `ServiceLifetime.Scoped` | Default. One instance is created per message execution scope. |
 | `ServiceLifetime.Singleton` | A single instance is shared across all connections and messages |
 
-## Inside `IEndpointContext`
+## API
 
-Every `HandleAsync` call receives an `IEndpointContext` instance providing access to the current connection and message pipeline:
+### Global context
 
-* `context.Connection`: Active client details, connection ID, and the connection `ISerializer`.
-* `context.Manager`: The global connection manager for manage active connections, groups.
-* `context.Context`: The underlying ASP.NET Core `HttpContext` from the initial WebSocket handshake.
-* `context.Socket`: The raw `WebSocket` instance for low-level operations.
-* `context.Endpoint`: Metadata about the matched endpoint.
-* `context.Message`: The raw incoming payload as bytes (`ReadOnlyMemory<byte>`/`byte[]`).
-* `context.MessageHeaders`: Key-value metadata headers attached to the incoming message.
-* `context.Services`: The scoped `IServiceProvider` for manually resolving dependencies.
-* `context.Response`: Helpers to complete or fail the current request-reply cycle.
-* `context.Send`:  Fluent helpers to send messages to the caller, specific connections, or groups.
-* `context.Group`:  Helpers to add or remove connections from groups.
-* `context.Token`: A `CancellationToken` that triggers if the client disconnects or the server shuts down.
+`IGlobalContext` exposes connection-level state: the active WebSocket, the connection manager, and the underlying HTTP context.
+
+```cs
+public interface IGlobalContext
+{
+    IWsConnection Connection { get; }
+    IWsConnectionManager Manager { get; }
+    HttpContext Context { get; }
+}
+```
+
+### Endpoint context
+
+`IEndpointContext` inherits from `IGlobalContext` and adds request-scoped state: services, the endpoint descriptor, the cancellation token, headers, the raw message bytes, and the messaging helpers. Every `HandleAsync` call receives an `IEndpointContext` instance providing access to the current connection and message pipeline:
+
+```cs
+public interface IEndpointContext : IGlobalContext
+{
+    IServiceProvider Services { get; }
+    WsEndpointInfo Endpoint { get; }
+    CancellationToken Token { get; }
+
+    MessageHeaders MessageHeaders { get; }
+    ReadOnlyMemory<byte> Message { get; }
+
+    SendManager Send { get; }
+    GroupManager Group { get; }
+}
+```
+
+* `Connection`: Active client details, connection ID, and the connection `ISerializer`.
+* `Manager`: The global connection manager for manage active connections, groups.
+* `Context`: The underlying ASP.NET Core `HttpContext` from the initial WebSocket handshake.
+* `Socket`: The raw `WebSocket` instance for low-level operations.
+* `Endpoint`: Metadata about the matched endpoint.
+* `Message`: The raw incoming payload as bytes (`ReadOnlyMemory<byte>`/`byte[]`).
+* `MessageHeaders`: Key-value metadata headers attached to the incoming message.
+* `Services`: The scoped `IServiceProvider` for manually resolving dependencies.
+* `Response`: Helpers to complete or fail the current request-reply cycle.
+* `Send`:  Fluent helpers to send messages to the caller, specific connections, or groups.
+* `Group`:  Helpers to add or remove connections from groups.
+* `Token`: A `CancellationToken` that triggers if the client disconnects or the server shuts down.
+
+### `WsEndpointInfo`
+
+```cs
+public sealed class WsEndpointInfo
+{
+    public required string Key { get; init; }
+    public required ServiceLifetime Scope { get; init; }
+    public required Type Type { get; init; }
+    public required EndpointMetadataCollection Metadata { get; init; }
+    public required Func<IServiceProvider, IEndpointInvoker> InvokerFactory { get; init; }
+}
+```
+
+* `Key` - the endpoint string from [WsEndpoint] attribute.
+* `Scope` - the DI lifetime the endpoint was registered with, from [WsEndpoint] attribute.
+* `Type` - the concrete endpoint class.
+* `Metadata` - the endpoint's metadata collection (attributes, etc.).
+* `InvokerFactory` - the factory that creates invoker that binds the request to endpoint.
+
+
+### `IEndpointInvoker`
+
+The invoker is the abstraction that binds a request to a typed endpoint. You rarely touch this directly. It is surfaced here so custom dispatchers can plug in.
+
+```cs
+public interface IEndpointInvoker
+{
+    Task Invoke(IEndpointContext context);
+}
+```
+
+### `MessageHeaders`
+
+```cs
+public readonly record struct MessageHeaders(
+    CorrelationId CorrelationId,
+    ReadOnlyMemory<byte> Key,
+    ReadOnlyMemory<byte> Value);
+```
+
+| Member |	Meaning |
+| ----------- | ----------- |
+| `CorrelationId` | The ID used to match a response envelope to the originating client call. |
+| `Key`	| Raw bytes of the message's key. |
+| `Value`	| Raw bytes of the message's value. |
