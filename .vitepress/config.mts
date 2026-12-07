@@ -30,7 +30,6 @@ export default defineConfig({
             { text: 'Configuration', link: '/docs/configuration' },
             { text: 'Endpoints', link: '/docs/endpoints' },
             { text: 'Responses & Events', link: '/docs/specialrouting' },
-            { text: 'Connection Manager', link: '/docs/connectionmanager' },
             { text: 'Authorization', link: '/docs/authorization' },
             { text: 'Serialization', link: '/docs/serialization' },
             { text: 'JS Client', link: '/docs/client' },
