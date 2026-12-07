@@ -1,6 +1,6 @@
 # Configuration
 
-You can configure library when register it in DI services with `AddWsEndpoints` for global usage or using `MapEndpoints`. When you configure both methods `MapEnpdoints` ovveride options setted in `AddWsEndpoints`, this maked for cases when you wanna use multiple routes `MapEndpoints` with different options, like route or authorization data or socket options and etc.
+You can configure the library globally when registering it in your DI container using `AddWsEndpoints`, or per route using `MapEndpoints`. When configured in both places, options set in `MapEndpoints` override the global defaults from `AddWsEndpoints`. This is useful when exposing multiple WebSocket routes that require different settings, such as custom authorization policies or socket options.
 
 ## Configure Services Example
 
@@ -9,13 +9,13 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddWsEndpoints();
 
 var app = builder.Build();
-app.MapEndpoints("/ws", (opt) =>
+app.MapEndpoints("/ws", opt =>
 {
-    opt.OnConnected = async (context) =>
+    opt.OnConnected = async context =>
     {
         await context.Manager.AddToGroup("general-chat", context.Connection.Id, default);
     };
-    opt.OnDisconnected = async (context) =>
+    opt.OnDisconnected = async context =>
     {
         await context.Manager.RemoveFromGroup("general-chat", context.Connection.Id, default);
     };
@@ -24,7 +24,7 @@ app.MapEndpoints("/ws", (opt) =>
 
 ## Configure Multiple Socket Routes
 
-When you wanna configure multiple socket routes you can set them up differently but also you can use `AddWsEndpoints` as base for both of them configuration.
+When mapping multiple WebSocket endpoints, you can define shared baseline settings in `AddWsEndpoints` and override or extend them for specific routes in `MapEndpoints`.
 
 ```cs
 var builder = WebApplication.CreateBuilder(args);
@@ -37,6 +37,7 @@ builder.Services.AddWsEndpoints((opt) =>
 });
 
 var app = builder.Build();
+
 app.MapEndpoints("/ws/user", (opt) =>
 {
     opt.OnConnected = async (context) =>
@@ -48,15 +49,16 @@ app.MapEndpoints("/ws/user", (opt) =>
         await context.Manager.RemoveFromGroup("general-chat", context.Connection.Id, default);
     };
 });
+
 app.MapEndpoints("/ws/admin", (opt) =>
 {
     opt.AuthorizationData = [new AuthorizeAttribute { Roles = "Admin" }];
 });
 ```
 
-Both `admin` and `user` routes have same `WebSocketOptions` for their connections. But also each of them can reconfgiure it for itself as needed.
+In this example, both `/ws/user` and `/ws/admin` inherit the `KeepAliveInterval` configured in `AddWsEndpoints`, while each route defines its own connection hooks or authorization requirements. Any route can also override WebSocketOptions if needed.
 
-## Options structure
+## Options Reference
 
 ```cs
 public sealed class WsConfig
@@ -75,7 +77,7 @@ public sealed class WsConfig
 
 ### `AuthorizationData`
 
-Manage authroization information to only authorized user can establish websocket connection.
+Defines authorization requirements so that only authorized users can establish a WebSocket connection.
 
 ```cs
 builder.Services.AddWsEndpoints((opt) =>
@@ -88,32 +90,32 @@ builder.Services.AddWsEndpoints((opt) =>
 
 ### `WebSocketOptions`
 
-Configuration options for the WebSocketMiddleware.
+Standard `WebSocketOptions` passed to the underlying `WebSocketMiddleware`.
 
 ### `MaxDegreeOfParallelism`
 
-Configuration for `Parallel` class which iterate over incoming messages, so it is configuring how many parallel messages will be processed at time.
+Sets the maximum number of incoming messages processed concurrently per connection using `Parallel`. Defaults to `Environment.ProcessorCount * 10`.
 
 ### `TaskScheduler`
 
-Cofngiuration for `Parallel` class which uses special TaskScheduler for schedule tasks
+Specifies a custom `TaskScheduler` used to schedule parallel message processing tasks.
 
 ### `DefaultBufferSize`
 
-Buffer for receive bytes from websocket, default is 4Kb, reconfigure if messages is bigger than that to not do many iterations
+The initial buffer size (in bytes) allocated for receiving WebSocket frames. Defaults to `4096` (4 KB). Increase this value if your typical messages are larger to reduce buffer resize iterations.
 
 ### `MaxBufferSize`
 
-If message is more than this size in bytes then you get `OutOfMemoryException` and will be disconnected
+The maximum allowed message size (in bytes). Defaults to `4194304` (4 MB). If an incoming message exceeds this limit, an `OutOfMemoryException` is thrown and the client is disconnected.
 
 ### `ShrinkBuffer`
 
-Flag wether it is shrink message buffer to `DefaultBufferSize` after process it, default is true, disable it if there many messages over DefaultBufferSize to not extend buffer each time
+Determines whether the receive buffer shrinks back to `DefaultBufferSize` after processing a large message. Defaults to `true`. Disable this if your application frequently receives messages larger than DefaultBufferSize to avoid repeated buffer allocations.
 
 ### `OnConnected`
 
-Hook which will be called after user successfully connected
+An asynchronous callback invoked immediately after a client successfully connects.
 
 ### `OnDisconnected`
 
-Hook which will be called after user disconnected
+An asynchronous callback invoked after a client disconnects.
