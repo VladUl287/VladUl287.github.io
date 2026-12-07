@@ -14,11 +14,6 @@ hero:
 ---
 
 ```cs
-public sealed record AddRequest(int A, int B);
-public sealed record AddResponse(int Result);
-```
-
-```cs
 [WsEndpoint("calculator/add")]
 public class AddEndpoint : WsEndpoint<AddRequest, AddResponse>
 {
@@ -28,6 +23,9 @@ public class AddEndpoint : WsEndpoint<AddRequest, AddResponse>
         return Task.FromResult(response);
     }
 }
+
+public sealed record AddRequest(int A, int B);
+public sealed record AddResponse(int Result);
 ```
 
 ```ts
