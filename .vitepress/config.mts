@@ -32,8 +32,8 @@ export default defineConfig({
             { text: 'Responses & Events', link: '/docs/specialrouting' },
             { text: 'Authorization', link: '/docs/authorization' },
             { text: 'Serialization', link: '/docs/serialization' },
-            { text: 'JS Client', link: '/docs/client' },
             { text: 'Distributed Connections', link: '/docs/distributedconnection' },
+            { text: 'JS Client', link: '/docs/client' },
           ],
         },
       ]

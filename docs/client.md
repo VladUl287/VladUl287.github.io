@@ -9,10 +9,7 @@ import { useWsClient } from "websockets.otp.js/client"
 ## Creating a client
 
 ```ts
-const client = useWsClient({
-    url: "ws://localhost:5096/ws",
-    serializer: jsonSerializer()
-})
+const client = useWsClient({ url: "ws://localhost:5096/ws" })
 ```
 
 ```useWsClient``` returns a ```WsClient``` object. It does not open the connection on its own call ```connect()``` to establish it.
@@ -110,6 +107,5 @@ const off = client.receive<ChatMessage>("chat/message", (message) => {
     console.log(message.text)
 })
 
-// later
 off()
 ```
