@@ -29,7 +29,7 @@ export default defineConfig({
           items: [
             { text: 'Configuration', link: '/docs/configuration' },
             { text: 'Endpoints', link: '/docs/endpoints' },
-            { text: 'Responses & Sending Events', link: '/docs/specialrouting' },
+            { text: 'Responses & Events', link: '/docs/specialrouting' },
             { text: 'Connection Manager', link: '/docs/connectionmanager' },
             { text: 'Authorization', link: '/docs/authorization' },
             { text: 'Serialization', link: '/docs/serialization' },
