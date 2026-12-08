@@ -30,6 +30,7 @@ export default defineConfig({
             { text: 'Configuration', link: '/docs/configuration' },
             { text: 'Endpoints', link: '/docs/endpoints' },
             { text: 'Responses & Events', link: '/docs/specialrouting' },
+            { text: 'Pre/Post processors', link: '/docs/processors' },
             { text: 'Authorization', link: '/docs/authorization' },
             { text: 'Serialization', link: '/docs/serialization' },
             { text: 'Distributed Connections', link: '/docs/distributedconnection' },
