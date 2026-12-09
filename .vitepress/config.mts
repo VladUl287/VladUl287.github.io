@@ -13,7 +13,8 @@ export default defineConfig({
     logo: '/icon.png',
 
     nav: [
-      { text: 'Docs', link: '/docs/quickstart' },
+      { text: 'Documentation', link: '/docs/quickstart' },
+      { text: 'Behchmarks', link: '/docs/benchmarks' },
     ],
 
     sidebar: {

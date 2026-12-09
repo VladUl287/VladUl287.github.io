@@ -1,0 +1,10 @@
+.wide-benchmark-page .VPDoc .container,
+.wide-benchmark-page .VPDoc .content,
+.wide-benchmark-page .VPDoc .content-container {
+  max-width: 100% !important;
+}
+
+.wide-benchmark-page .vp-doc table {
+  display: table;
+  width: 100%;
+}
