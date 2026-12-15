@@ -2,7 +2,7 @@ import { defineConfig } from 'vitepress'
 
 export default defineConfig({
   base: '/',
-  title: "WebSocket.Otp",
+  title: "WebSockets.Otp",
   description: "A minimal WebSocket library for ASP.NET Core inspired by REPR principles.",
 
   head: [
@@ -13,16 +13,16 @@ export default defineConfig({
     logo: '/icon.png',
 
     nav: [
-      { text: 'Documentation', link: '/docs/quickstart' },
+      { text: 'Documentation', link: '/' },
       { text: 'Behchmarks', link: '/docs/benchmarks' },
     ],
 
     sidebar: {
-      '/docs': [
+      '/': [
         {
           text: 'Getting started',
           items: [
-            { text: 'Quick Start', link: '/docs/quickstart' },
+            { text: 'Quick Start', link: '/' },
           ],
         },
         {
