@@ -38,13 +38,13 @@ builder.Services.AddMessagePackSerializer((c) =>
 The client must use a matching serializer. Install the client package:
 
 ```bash
-npm i @fefruess/websockets.otp.msgpack
+npm i "@websockets.otp.js/msgpack"
 ```
 
 Then pass ```msgPackSerializer()``` when creating the client:
 
 ```js
-import { msgPackSerializer } from "@fefruess/websockets.otp.msgpack"
+import { msgPackSerializer } from '@websockets.otp.js/msgpack'
 import { useWsClient } from "websockets.otp.js/client"
 
 const client = useWsClient({
